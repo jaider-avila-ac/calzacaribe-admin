@@ -235,7 +235,7 @@ export default function OrderDetailPage() {
   const [asignError, setAsignError] = useState('')
 
   // Determina si esta tienda cotiza/cobra el envío real (Envia.com) o usa el flujo manual de
-  // siempre — las tiendas en 'contra_entrega'/'fijo' (ej. Calzacaribe) nunca ven el cambio.
+  // siempre — las tiendas en 'contra_entrega'/'fijo' nunca ven el cambio.
   const [envioModo, setEnvioModo] = useState(null)
   useEffect(() => {
     tiendaConfigService.get()
@@ -257,10 +257,13 @@ export default function OrderDetailPage() {
           link: data.link_seguimiento ?? '',
           mostrar: data.mostrar_seguimiento ?? 'ambos',
         })
+        // El historial (y cualquier acción posterior) usa el id numérico real del pedido ya
+        // cargado, nunca el parámetro de la URL — ese puede ser el número "bonito" del pedido
+        // (ver PedidoController.getById), y los demás endpoints solo aceptan el id numérico.
+        orderService.getHistorial(data.id).then(setHistorial).catch(() => setHistorial([]))
       })
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false))
-    orderService.getHistorial(id).then(setHistorial).catch(() => setHistorial([]))
   }
 
   useEffect(load, [id])
@@ -289,7 +292,7 @@ export default function OrderDetailPage() {
     setCancelLoading(true)
     setCancelError('')
     try {
-      await orderService.cancelar(id, { motivo: cancelMotivo, motivoOtro: cancelMotivoOtro.trim() || null, nota: cancelNota.trim() || null })
+      await orderService.cancelar(order.id, { motivo: cancelMotivo, motivoOtro: cancelMotivoOtro.trim() || null, nota: cancelNota.trim() || null })
       setCancelOpen(false)
       load()
     } catch (err) {
@@ -319,7 +322,7 @@ export default function OrderDetailPage() {
     setSavingEstado(true)
     setEstadoError('')
     try {
-      await orderService.updateEstado(id, siguiente)
+      await orderService.updateEstado(order.id, siguiente)
       load()
     } catch (err) {
       setEstadoError(err.message || 'No se pudo cambiar el estado')
@@ -341,7 +344,7 @@ export default function OrderDetailPage() {
     setCorreccionLoading(true)
     setCorreccionError('')
     try {
-      await orderService.corregirEstado(id, correccionEstado, correccionMotivo.trim())
+      await orderService.corregirEstado(order.id, correccionEstado, correccionMotivo.trim())
       setCorreccionOpen(false)
       load()
     } catch (err) {
@@ -355,7 +358,7 @@ export default function OrderDetailPage() {
     setTomando(true)
     setAsignError('')
     try {
-      await orderService.asignarme(id)
+      await orderService.asignarme(order.id)
       load()
     } catch (err) {
       setAsignError(err.message || 'No se pudo tomar el pedido')
@@ -370,7 +373,7 @@ export default function OrderDetailPage() {
     setTomando(true)
     setAsignError('')
     try {
-      await orderService.asignar(id, colaboradorId)
+      await orderService.asignar(order.id, colaboradorId)
       load()
     } catch (err) {
       setAsignError(err.message || 'No se pudo reasignar el pedido')
@@ -382,7 +385,7 @@ export default function OrderDetailPage() {
   const handleResolverAlerta = async () => {
     setResolving(true)
     try {
-      await orderService.resolverAlertaStock(id)
+      await orderService.resolverAlertaStock(order.id)
       load()
     } finally {
       setResolving(false)
@@ -396,7 +399,7 @@ export default function OrderDetailPage() {
     setSavingSeguimiento(true)
     setSeguimientoError('')
     try {
-      await orderService.updateSeguimiento(id, {
+      await orderService.updateSeguimiento(order.id, {
         transportadora: seguimiento.transportadora.trim(),
         codigoRastreo: seguimiento.codigoRastreo.trim(),
         link: seguimiento.link.trim(),

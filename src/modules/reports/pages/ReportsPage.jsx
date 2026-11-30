@@ -5,7 +5,7 @@ import { reportService } from '../../../services/reportService'
 import { orderService } from '../../../services/orderService'
 import { sucursalService } from '../../../services/sucursalService'
 import { authService } from '../../../services/authService'
-import { formatCurrency } from '../../../utils/format'
+import { formatCurrency, formatDate } from '../../../utils/format'
 
 const ESTADO_LABEL = {
   pendiente_pago: 'Pago en proceso', pagado: 'Pagado', preparando: 'Preparando',
@@ -39,6 +39,7 @@ export default function ReportsPage() {
   const [topProductos,  setTopProductos]  = useState([])
   const [porCategoria,  setPorCategoria]  = useState([])
   const [porCanal,      setPorCanal]      = useState([])
+  const [ventasDetalle, setVentasDetalle] = useState([])
   const [loading,       setLoading]       = useState(true)
 
   useEffect(() => {
@@ -54,13 +55,15 @@ export default function ReportsPage() {
       reportService.productosMasVendidos(mes, colaboradorId, sucursalId),
       reportService.ventasPorCategoria(mes, colaboradorId, sucursalId),
       reportService.ventasPorCanal(mes, colaboradorId, sucursalId),
+      reportService.ventasDetalle(mes, colaboradorId, sucursalId),
     ])
-      .then(([res, estados, productos, categorias, canales]) => {
+      .then(([res, estados, productos, categorias, canales, detalle]) => {
         setResumen(res)
         setByEstado(Array.isArray(estados)    ? estados    : [])
         setTopProductos(Array.isArray(productos)  ? productos  : [])
         setPorCategoria(Array.isArray(categorias) ? categorias : [])
         setPorCanal(Array.isArray(canales) ? canales : [])
+        setVentasDetalle(Array.isArray(detalle) ? detalle : [])
       })
       .catch(() => {})
       .finally(() => setLoading(false))
@@ -122,7 +125,7 @@ export default function ReportsPage() {
         ].map((kpi) => {
           const Icon = kpi.icon
           return (
-            <div key={kpi.label} className="section-card p-5 text-center">
+            <div key={kpi.label} className="stat-card text-center">
               <Icon size={20} className="text-icon-mono mx-auto mb-2" />
               <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{kpi.label}</p>
               <p className="text-2xl font-black text-black mt-1">{kpi.value}</p>
@@ -246,6 +249,58 @@ export default function ReportsPage() {
             ))}
           </div>
         </div>
+      </div>
+
+      {/* Detalle de ventas — línea por línea: qué talla/color, cuántas unidades, a qué precio
+          y si llevó descuento. Las tarjetas de arriba ya resumen totales; esta tabla es para
+          cuando hace falta ver exactamente qué se vendió. */}
+      <div className="section-card">
+        <div className="px-5 py-4 border-b border-gray-100">
+          <h2 className="text-sm font-bold text-black">Detalle de ventas</h2>
+          <p className="text-xs text-gray-400 mt-0.5">Más recientes primero — hasta 200 líneas del periodo seleccionado</p>
+        </div>
+        {ventasDetalle.length === 0 ? (
+          <p className="text-sm text-gray-400 text-center py-8">Sin ventas en este periodo</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-gray-50 border-b border-gray-100">
+                <tr>
+                  <th className="table-header px-5 py-3 text-left">Pedido</th>
+                  <th className="table-header px-4 py-3 text-left">Fecha</th>
+                  <th className="table-header px-4 py-3 text-left">Producto</th>
+                  <th className="table-header px-4 py-3 text-left">Talla</th>
+                  <th className="table-header px-4 py-3 text-left">Color</th>
+                  <th className="table-header px-4 py-3 text-center">Cant.</th>
+                  <th className="table-header px-4 py-3 text-right">Precio unit.</th>
+                  <th className="table-header px-4 py-3 text-right">Descuento</th>
+                  <th className="table-header px-4 py-3 text-right">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {ventasDetalle.map((v, i) => (
+                  <tr key={i} className="even:bg-gray-50 transition-colors">
+                    <td className="table-cell px-5 font-bold text-black">{v.numero}</td>
+                    <td className="table-cell px-4 text-gray-500">{formatDate(v.fecha)}</td>
+                    <td className="table-cell px-4">{v.nombre}</td>
+                    <td className="table-cell px-4 text-gray-500">{v.talla || '—'}</td>
+                    <td className="table-cell px-4 text-gray-500">{v.color || '—'}</td>
+                    <td className="table-cell px-4 text-center">{v.cantidad}</td>
+                    <td className="table-cell px-4 text-right">{formatCurrency(v.precio)}</td>
+                    <td className="table-cell px-4 text-right">
+                      {v.descuento > 0 ? (
+                        <span className="text-admin-accent font-semibold">
+                          -{formatCurrency(v.descuento)}{v.cupon_codigo ? ` · ${v.cupon_codigo}` : ''}
+                        </span>
+                      ) : '—'}
+                    </td>
+                    <td className="table-cell px-4 text-right font-bold text-black">{formatCurrency(v.subtotal)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   )

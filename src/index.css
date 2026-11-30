@@ -6,6 +6,20 @@
   font-family: 'Inter', sans-serif;
 }
 
+/* Efecto de carga escalonada de filas/tarjetas en listas y tablas — cada fila entra un poco
+   después que la anterior (ver stagger-delay en row-reveal.js), en vez de aparecer todas de
+   golpe. */
+@keyframes row-reveal {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.row-reveal {
+  animation: row-reveal 0.25s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .row-reveal { animation: none; }
+}
+
 :root {
   --admin-accent: #bef264;
   --admin-accent-hover: #a3e635;
@@ -40,6 +54,14 @@
   }
   .stat-card {
     @apply bg-white p-5 shadow-sm border border-gray-100;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  /* El brillo vive EN el borde (como un filamento de luz), no es una sombra flotando debajo
+     de la tarjeta: el borde mismo cambia al color de marca y el desenfoque es chico y pegado
+     a esa línea, por dentro y por fuera, no un halo grande alrededor de toda la tarjeta. */
+  .stat-card:hover {
+    border-color: var(--admin-accent);
+    box-shadow: 0 0 5px 0 var(--admin-accent), inset 0 0 5px 0 var(--admin-accent);
   }
   .page-title {
     @apply text-2xl font-bold text-black;
@@ -156,6 +178,13 @@
     box-shadow: none !important;
   }
 
+  /* La regla de arriba apaga el borde/sombra con !important — sin este hover específico, el
+     brillo nunca se vería en modo oscuro (que es justo donde se detectó el problema). */
+  .dark .stat-card:hover {
+    border-color: var(--admin-accent) !important;
+    box-shadow: 0 0 5px 0 var(--admin-accent), inset 0 0 5px 0 var(--admin-accent) !important;
+  }
+
   .dark .input-field {
     background-color: #0b1220 !important;
     border-color: #263244 !important;
@@ -187,7 +216,17 @@
   }
 
   .dark .hover\:bg-gray-50:hover,
-  .dark .hover\:bg-gray-100:hover {
+  .dark .hover\:bg-gray-100:hover,
+  .dark .hover\:bg-gray-300:hover {
+    background-color: #1f2937 !important;
+  }
+
+  /* Estilo cebra de las tablas (filas pares) — más fuerte que gray-50 normal, tipo Bootstrap */
+  .even\:bg-gray-50:nth-child(even) {
+    background-color: #e5e7eb !important;
+  }
+
+  .dark .even\:bg-gray-50:nth-child(even) {
     background-color: #1f2937 !important;
   }
 

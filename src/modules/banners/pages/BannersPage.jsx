@@ -10,8 +10,8 @@ import ConfirmModal from '../../../components/ui/ConfirmModal'
 import { toast } from '../../../components/ui/Toast'
 
 const MAX_VIDEO_MB = 25
-const HERO_DIM    = '1920 × 1080 px'
-const HERO_RATIO  = 'aspect-[16/9]'
+const HERO_DIM    = '1920 × 720 px'
+const HERO_RATIO  = 'aspect-[16/6]'
 
 function emptyForm() {
   return {

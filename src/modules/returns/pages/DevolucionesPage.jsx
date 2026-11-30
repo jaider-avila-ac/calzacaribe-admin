@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Eye, PackageX, Tag } from 'lucide-react'
+import { PackageX, Tag } from 'lucide-react'
 import { devolucionService, ESTADOS_DEVOLUCION } from '../../../services/devolucionService'
 import { direccionDevolucionService } from '../../../services/direccionDevolucionService'
 import Badge from '../../../components/ui/Badge'
 import EmptyState from '../../../components/ui/EmptyState'
 import Modal from '../../../components/ui/Modal'
 import { formatCurrency, formatDate } from '../../../utils/format'
+import { useIsMobile } from '../../../hooks/useIsMobile'
+import { rowRevealStyle } from '../../../utils/rowReveal'
 
 const BADGE_MAP = {
   pendiente: 'warning',
@@ -32,6 +34,7 @@ const TIPO_LABEL = {
 const TIPO_BADGE = { retracto: 'default', defecto: 'warning' }
 
 export default function DevolucionesPage() {
+  const isMobile = useIsMobile()
   const [solicitudes, setSolicitudes] = useState([])
   const [loading, setLoading] = useState(true)
   const [filterEstado, setFilterEstado] = useState('')
@@ -81,6 +84,30 @@ export default function DevolucionesPage() {
           <div className="py-16 text-center text-sm text-gray-400">Cargando...</div>
         ) : solicitudes.length === 0 ? (
           <EmptyState title="Sin solicitudes" description="No hay solicitudes de devolución con ese filtro." />
+        ) : isMobile ? (
+          <div className="divide-y divide-gray-100">
+            {solicitudes.map((s, i) => (
+              <div
+                key={s.id}
+                onClick={() => abrirDetalle(s)}
+                style={rowRevealStyle(i)}
+                className="row-reveal p-4 even:bg-gray-50 active:bg-gray-100 cursor-pointer transition-colors"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 font-bold text-black text-sm">
+                    {s.numero_pedido}
+                    {s.cupon_codigo && <Tag size={12} className="text-amber-500" />}
+                  </span>
+                  <Badge variant={BADGE_MAP[s.estado]}>{ESTADO_LABEL[s.estado]}</Badge>
+                </div>
+                <p className="text-xs text-gray-500 truncate mt-1">{s.motivo}</p>
+                <div className="flex items-center gap-2 mt-1.5">
+                  <Badge variant={TIPO_BADGE[s.tipo]}>{TIPO_LABEL[s.tipo] || s.tipo}</Badge>
+                  <span className="text-[10px] text-gray-400">{formatDate(s.creado_en)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
         ) : (
           <table className="w-full">
             <thead className="bg-gray-50 border-b border-gray-100">
@@ -90,12 +117,16 @@ export default function DevolucionesPage() {
                 <th className="table-header px-4 py-3 text-left">Motivo</th>
                 <th className="table-header px-4 py-3 text-left">Fecha</th>
                 <th className="table-header px-4 py-3 text-center">Estado</th>
-                <th className="table-header px-4 py-3 text-center">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {solicitudes.map((s) => (
-                <tr key={s.id} className="hover:bg-gray-50 transition-colors">
+              {solicitudes.map((s, i) => (
+                <tr
+                  key={s.id}
+                  onClick={() => abrirDetalle(s)}
+                  style={rowRevealStyle(i)}
+                  className="row-reveal even:bg-gray-50 hover:bg-gray-300 cursor-pointer transition-colors"
+                >
                   <td className="table-cell px-5 font-bold text-black">
                     <span className="flex items-center gap-1.5">
                       {s.numero_pedido}
@@ -109,11 +140,6 @@ export default function DevolucionesPage() {
                   <td className="table-cell px-4 text-gray-500">{formatDate(s.creado_en)}</td>
                   <td className="table-cell px-4 text-center">
                     <Badge variant={BADGE_MAP[s.estado]}>{ESTADO_LABEL[s.estado]}</Badge>
-                  </td>
-                  <td className="table-cell px-4 text-center">
-                    <button onClick={() => abrirDetalle(s)} className="p-1.5 hover:bg-gray-100 text-gray-400 hover:text-black transition-colors" title="Ver detalle">
-                      <Eye size={15} />
-                    </button>
                   </td>
                 </tr>
               ))}

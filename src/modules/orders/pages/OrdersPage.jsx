@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Eye, Search, AlertTriangle, UserPlus } from 'lucide-react'
+import { Search, AlertTriangle, UserPlus } from 'lucide-react'
 import { useOrders } from '../hooks/useOrders'
 import { orderService, ESTADOS_FILTRO_PEDIDOS, METODO_PAGO_LABEL } from '../../../services/orderService'
 import { sucursalService } from '../../../services/sucursalService'
@@ -8,6 +8,8 @@ import Badge from '../../../components/ui/Badge'
 import EmptyState from '../../../components/ui/EmptyState'
 import { toast } from '../../../components/ui/Toast'
 import { formatCurrency, formatDate } from '../../../utils/format'
+import { useIsMobile } from '../../../hooks/useIsMobile'
+import { rowRevealStyle } from '../../../utils/rowReveal'
 
 const ESTADOS = ESTADOS_FILTRO_PEDIDOS
 const BADGE_MAP = {
@@ -32,6 +34,7 @@ const ESTADO_LABEL = {
 
 export default function OrdersPage() {
   const navigate = useNavigate()
+  const isMobile = useIsMobile()
   const [searchParams] = useSearchParams()
   const { orders, counts, loading, reload } = useOrders()
   const [search, setSearch] = useState('')
@@ -111,6 +114,51 @@ export default function OrdersPage() {
           <div className="py-16 text-center text-sm text-gray-400">Cargando...</div>
         ) : filtered.length === 0 ? (
           <EmptyState title="Sin pedidos" description="No se encontraron pedidos con ese filtro." />
+        ) : isMobile ? (
+          <div className="divide-y divide-gray-100">
+            {filtered.map((order, i) => (
+              <div
+                key={order.id}
+                onClick={() => navigate(`/pedidos/${order.numero}`)}
+                style={rowRevealStyle(i)}
+                className="row-reveal flex items-center gap-3 p-4 even:bg-gray-50 active:bg-gray-100 cursor-pointer transition-colors"
+              >
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <p className="font-bold text-black text-sm">{order.numero}</p>
+                    {order.alerta_stock && (
+                      <AlertTriangle size={13} className="text-red-500 flex-shrink-0" />
+                    )}
+                    {order.canal === 'local' && (
+                      <span className="text-[9px] font-semibold text-gray-400 uppercase tracking-wide">Mostrador</span>
+                    )}
+                  </div>
+                  <p className="text-xs text-gray-600 truncate">{order.cliente_nombre}</p>
+                  <p className="text-[10px] text-gray-400">{formatDate(order.creado_en)}</p>
+                  {order.colaborador_nombre ? (
+                    <p className="text-[10px] text-gray-400 mt-0.5">{order.colaborador_nombre}</p>
+                  ) : (
+                    <button
+                      onClick={(e) => { e.stopPropagation(); handleTomar(order.id) }}
+                      disabled={tomando === order.id}
+                      className="flex items-center gap-1 text-[10px] text-gray-400 hover:text-black mt-0.5 disabled:opacity-50"
+                    >
+                      <UserPlus size={11} /> {tomando === order.id ? 'Tomando...' : 'Tomar pedido'}
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                  <Badge variant={BADGE_MAP[order.estado]}>{ESTADO_LABEL[order.estado]}</Badge>
+                  <p className="text-sm font-bold text-black">{formatCurrency(order.total)}</p>
+                  {order.descuento > 0 && (
+                    <p className="text-[9px] font-semibold text-admin-accent uppercase tracking-wide">
+                      -{formatCurrency(order.descuento)}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
         ) : (
           <table className="w-full">
             <thead className="bg-gray-50 border-b border-gray-100">
@@ -123,12 +171,16 @@ export default function OrdersPage() {
                 <th className="table-header px-4 py-3 text-center">Estado</th>
                 <th className="table-header px-4 py-3 text-left">Responsable</th>
                 <th className="table-header px-4 py-3 text-left">Tienda</th>
-                <th className="table-header px-4 py-3 text-center">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {filtered.map((order) => (
-                <tr key={order.id} className="hover:bg-gray-50 transition-colors">
+              {filtered.map((order, i) => (
+                <tr
+                  key={order.id}
+                  onClick={() => navigate(`/pedidos/${order.numero}`)}
+                  style={rowRevealStyle(i)}
+                  className="row-reveal even:bg-gray-50 hover:bg-gray-300 cursor-pointer transition-colors"
+                >
                   <td className="table-cell px-5">
                     <div className="flex items-center gap-1.5">
                       <p className="font-bold text-black">{order.numero}</p>
@@ -165,18 +217,13 @@ export default function OrdersPage() {
                     {order.colaborador_nombre ? (
                       <span className="text-xs font-semibold text-black">{order.colaborador_nombre}</span>
                     ) : (
-                      <button onClick={() => handleTomar(order.id)} disabled={tomando === order.id}
+                      <button onClick={(e) => { e.stopPropagation(); handleTomar(order.id) }} disabled={tomando === order.id}
                         className="flex items-center gap-1 text-xs text-gray-400 hover:text-black transition-colors disabled:opacity-50">
                         <UserPlus size={13} /> {tomando === order.id ? 'Tomando...' : 'Tomar pedido'}
                       </button>
                     )}
                   </td>
                   <td className="table-cell px-4 text-gray-500 text-xs">{order.sucursal_nombre ?? '—'}</td>
-                  <td className="table-cell px-4 text-center">
-                    <button onClick={() => navigate(`/pedidos/${order.id}`)} className="p-1.5 hover:bg-gray-100 text-gray-400 hover:text-black transition-colors" title="Ver detalle">
-                      <Eye size={15} />
-                    </button>
-                  </td>
                 </tr>
               ))}
             </tbody>

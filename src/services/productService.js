@@ -3,11 +3,12 @@ import { api } from './api'
 const BASE = '/productos'
 
 export const productService = {
-  getAll: ({ page = 0, size = 20, catId, activo, q } = {}) => {
+  getAll: ({ page = 0, size = 20, catId, activo, q, sort } = {}) => {
     const params = new URLSearchParams({ page, size })
     if (catId) params.set('catId', catId)
     if (activo !== undefined && activo !== null) params.set('activo', activo)
     if (q) params.set('q', q)
+    if (sort) params.set('sort', sort)
     return api.get(`${BASE}?${params.toString()}`)
   },
   getById:   (id)   => api.get(`${BASE}/${id}`),

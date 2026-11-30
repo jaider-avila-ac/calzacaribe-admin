@@ -4,8 +4,8 @@ import { getCached, setCached } from '../../../utils/queryCache'
 
 const EMPTY = { content: [], page: 0, size: 20, total_elements: 0, total_pages: 0 }
 
-export function useProducts({ page = 0, size = 20, catId, activo, q } = {}) {
-  const cacheKey = `productos:${JSON.stringify({ page, size, catId, activo, q })}`
+export function useProducts({ page = 0, size = 20, catId, activo, q, sort } = {}) {
+  const cacheKey = `productos:${JSON.stringify({ page, size, catId, activo, q, sort })}`
 
   const [result, setResult] = useState(() => getCached(cacheKey) ?? EMPTY)
   const [loading, setLoading] = useState(() => getCached(cacheKey) === undefined)
@@ -25,7 +25,7 @@ export function useProducts({ page = 0, size = 20, catId, activo, q } = {}) {
     }
     setError(null)
     try {
-      const data = await productService.getAll({ page, size, catId, activo, q })
+      const data = await productService.getAll({ page, size, catId, activo, q, sort })
       const value = data ?? EMPTY
       setCached(cacheKey, value)
       setResult(value)
@@ -35,7 +35,7 @@ export function useProducts({ page = 0, size = 20, catId, activo, q } = {}) {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [cacheKey, page, size, catId, activo, q])
+  }, [cacheKey, page, size, catId, activo, q, sort])
 
   useEffect(() => { load() }, [load])
 

@@ -6,6 +6,8 @@ import EmptyState from '../../../components/ui/EmptyState'
 import Modal from '../../../components/ui/Modal'
 import ConfirmModal from '../../../components/ui/ConfirmModal'
 import { formatDate } from '../../../utils/format'
+import { useIsMobile } from '../../../hooks/useIsMobile'
+import { rowRevealStyle } from '../../../utils/rowReveal'
 
 const FILTROS = [
   { value: '',          label: 'Todas' },
@@ -15,6 +17,7 @@ const FILTROS = [
 ]
 
 export default function QuestionsPage() {
+  const isMobile = useIsMobile()
   const [preguntas, setPreguntas] = useState([])
   const [loading, setLoading] = useState(true)
   const [filtro, setFiltro] = useState('pendiente')
@@ -110,6 +113,30 @@ export default function QuestionsPage() {
           <div className="py-16 text-center text-sm text-gray-400">Cargando...</div>
         ) : preguntas.length === 0 ? (
           <EmptyState title="Sin preguntas" description="No hay preguntas con ese filtro." />
+        ) : isMobile ? (
+          <div className="divide-y divide-gray-100">
+            {preguntas.map((p, i) => (
+              <div
+                key={p.id}
+                onClick={() => abrir(p)}
+                style={rowRevealStyle(i)}
+                className="row-reveal p-4 even:bg-gray-50 active:bg-gray-100 cursor-pointer transition-colors"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium text-black truncate">{p.prd_nombre ?? '—'}</p>
+                  {p.eliminada ? (
+                    <Badge variant="danger">Eliminada</Badge>
+                  ) : p.respuesta_texto ? (
+                    <Badge variant="success">Respondida</Badge>
+                  ) : (
+                    <Badge variant="warning">Pendiente</Badge>
+                  )}
+                </div>
+                <p className="text-xs text-gray-600 truncate mt-1">{p.texto}</p>
+                <p className="text-[10px] text-gray-400 mt-1">{p.cliente_nombre} · {formatDate(p.creado_en)}</p>
+              </div>
+            ))}
+          </div>
         ) : (
           <table className="w-full">
             <thead className="bg-gray-50 border-b border-gray-100">
@@ -123,8 +150,13 @@ export default function QuestionsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {preguntas.map((p) => (
-                <tr key={p.id} onClick={() => abrir(p)} className="hover:bg-gray-50 cursor-pointer transition-colors">
+              {preguntas.map((p, i) => (
+                <tr
+                  key={p.id}
+                  onClick={() => abrir(p)}
+                  style={rowRevealStyle(i)}
+                  className="row-reveal even:bg-gray-50 hover:bg-gray-300 cursor-pointer transition-colors"
+                >
                   <td className="table-cell px-5 text-black font-medium">{p.prd_nombre ?? '—'}</td>
                   <td className="table-cell px-4 text-gray-600">{p.cliente_nombre}</td>
                   <td className="table-cell px-4 text-gray-600 max-w-xs truncate">{p.texto}</td>

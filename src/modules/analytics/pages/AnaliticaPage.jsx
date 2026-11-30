@@ -1,40 +1,113 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useId } from 'react'
 import { Navigate } from 'react-router-dom'
 import { Eye, Users, UserCheck, UserX } from 'lucide-react'
+import {
+  ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
+} from 'recharts'
 import { reportService } from '../../../services/reportService'
 import { authService } from '../../../services/authService'
 import { formatNumber } from '../../../utils/format'
+
+// Sabe si el panel está en modo oscuro (clase "dark" en <html>, ver themeService.js) y se
+// mantiene al día si la persona cambia de tema sin recargar la página. Recharts dibuja su propio
+// SVG con colores que le pasamos por props de JS, no clases de Tailwind — a diferencia del resto
+// del admin (que sí se repinta solo vía los overrides ".dark .clase" de index.css), así que la
+// gráfica necesita saber el tema para elegir sus propios colores de línea/grilla/texto.
+function useEsModoOscuro() {
+  const [esOscuro, setEsOscuro] = useState(() => document.documentElement.classList.contains('dark'))
+  useEffect(() => {
+    const obs = new MutationObserver(() => {
+      setEsOscuro(document.documentElement.classList.contains('dark'))
+    })
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+    return () => obs.disconnect()
+  }, [])
+  return esOscuro
+}
 
 function diaLabel(fecha) {
   return fecha.slice(8, 10) // "2026-09-21" -> "21"
 }
 
-// Mini gráfico de barras verticales reutilizado para "visitas por día" y "horarios pico" —
-// sin librería externa (el resto del admin tampoco usa ninguna, ver Pedidos por estado en
-// ReportsPage), solo divs con altura en porcentaje.
-function BarrasVerticales({ datos, valueKey, labelKey, formatLabel = (v) => v }) {
-  const max = Math.max(1, ...datos.map((d) => Number(d[valueKey]) || 0))
+function aYYYYMMDD(fecha) {
+  return fecha.toISOString().slice(0, 10)
+}
+
+// Rango por defecto: todo el mes en curso (del día 1 al último día), en vez de sin fecha
+// seleccionada — así la página nunca carga "vacía" a propósito.
+function primerDiaDelMes() {
+  const hoy = new Date()
+  return aYYYYMMDD(new Date(hoy.getFullYear(), hoy.getMonth(), 1))
+}
+
+function ultimoDiaDelMes() {
+  const hoy = new Date()
+  return aYYYYMMDD(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0))
+}
+
+// Gráfico de línea reutilizado para "visitas por día" y "horarios de tráfico" — ambos son una
+// tendencia a lo largo de una secuencia (días, horas), el tipo de dato donde una línea se lee de
+// un vistazo. Con Recharts en vez de un <svg> hecho a mano: el tamaño responsive, la curva, el
+// tooltip con mouse/dedo y qué tanto espaciar las etiquetas del eje sin que se amontonen ya
+// vienen resueltos por la librería — a mano eso había salido mal más de una vez (un <circle>
+// deformado en óvalo por usar X/Y a escalas distintas, etiquetas pegadas unas con otras).
+function LineaTiempo({ datos, valueKey, labelKey, formatLabel = (v) => v }) {
+  const esOscuro = useEsModoOscuro()
+  const gradientId = useId()
+  const colorLinea = 'var(--admin-accent)'
+  const colorGrilla = esOscuro ? '#263244' : '#e5e7eb'
+  const colorTexto = esOscuro ? '#9ca3af' : '#9ca3af'
+  const colorFondo = esOscuro ? '#111827' : '#ffffff'
+  const n = datos.length
+
   return (
-    <div className="flex items-end gap-1 h-32">
-      {datos.map((d, i) => {
-        const val = Number(d[valueKey]) || 0
-        const pct = val > 0 ? Math.max(4, Math.round((val / max) * 100)) : 0
-        return (
-          <div key={i} className="flex-1 min-w-0 flex flex-col items-center gap-1 h-full">
-            <div className="w-full flex-1 flex items-end bg-gray-50">
-              <div
-                className="w-full bg-black transition-all"
-                style={{ height: `${pct}%` }}
-                title={`${formatLabel(d[labelKey])}: ${formatNumber(val)}`}
-              />
-            </div>
-            <span className="text-[9px] text-gray-400 truncate w-full text-center">
-              {formatLabel(d[labelKey])}
-            </span>
-          </div>
-        )
-      })}
-    </div>
+    <ResponsiveContainer width="100%" height={180}>
+      <AreaChart data={datos} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%" stopColor={colorLinea} stopOpacity={0.35} />
+            <stop offset="95%" stopColor={colorLinea} stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid horizontal vertical={false} stroke={colorGrilla} />
+        <XAxis
+          dataKey={labelKey}
+          tickFormatter={formatLabel}
+          tick={{ fontSize: 11, fill: colorTexto }}
+          axisLine={{ stroke: colorGrilla }}
+          tickLine={false}
+          minTickGap={24}
+        />
+        <YAxis
+          tickFormatter={formatNumber}
+          tick={{ fontSize: 11, fill: colorTexto }}
+          axisLine={false}
+          tickLine={false}
+          width={42}
+          allowDecimals={false}
+        />
+        <Tooltip
+          formatter={(value) => [formatNumber(value), 'Cantidad']}
+          labelFormatter={formatLabel}
+          contentStyle={{ background: colorFondo, border: `1px solid ${colorGrilla}`, borderRadius: 0, fontSize: 12 }}
+          labelStyle={{ color: esOscuro ? '#f9fafb' : '#000000', fontWeight: 600 }}
+          itemStyle={{ color: esOscuro ? '#f9fafb' : '#000000' }}
+          cursor={{ stroke: colorGrilla }}
+        />
+        <Area
+          type="monotone"
+          dataKey={valueKey}
+          stroke={colorLinea}
+          strokeWidth={2}
+          fill={`url(#${gradientId})`}
+          dot={(props) => {
+            if (props.index !== n - 1) return null
+            return <circle key="punto-final" cx={props.cx} cy={props.cy} r={4} fill={colorLinea} stroke={colorFondo} strokeWidth={2} />
+          }}
+          activeDot={{ r: 4, fill: colorLinea, stroke: colorFondo, strokeWidth: 2 }}
+        />
+      </AreaChart>
+    </ResponsiveContainer>
   )
 }
 
@@ -56,8 +129,8 @@ function FunnelRow({ label, valor, pct, destacar }) {
 }
 
 export default function AnaliticaPage() {
-  const [desde, setDesde] = useState('')
-  const [hasta, setHasta] = useState('')
+  const [desde, setDesde] = useState(primerDiaDelMes)
+  const [hasta, setHasta] = useState(ultimoDiaDelMes)
   const [resumen, setResumen] = useState(null)
   const [porHora, setPorHora] = useState([])
   const [masVistos, setMasVistos] = useState([])
@@ -128,7 +201,7 @@ export default function AnaliticaPage() {
         ].map((kpi) => {
           const Icon = kpi.icon
           return (
-            <div key={kpi.label} className="section-card p-5 text-center">
+            <div key={kpi.label} className="stat-card text-center">
               <Icon size={20} className="text-icon-mono mx-auto mb-2" />
               <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{kpi.label}</p>
               <p className="text-2xl font-black text-black mt-1">{kpi.value}</p>
@@ -137,34 +210,38 @@ export default function AnaliticaPage() {
         })}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Visitas por día */}
-        <div className="section-card p-5">
-          <h2 className="text-sm font-bold text-black mb-4">Visitas por día</h2>
-          {resumen?.por_dia?.length > 0 ? (
-            <BarrasVerticales datos={resumen.por_dia} valueKey="cantidad" labelKey="fecha" formatLabel={diaLabel} />
-          ) : (
-            <p className="text-sm text-gray-400 text-center py-4">Sin datos</p>
-          )}
-        </div>
+      {/* Visitas por día — a todo lo ancho: con hasta 31 puntos (un mes) necesita todo el
+          espacio posible. */}
+      <div className="section-card p-4">
+        <h2 className="text-sm font-bold text-black mb-3">Visitas por día</h2>
+        {resumen?.por_dia?.length > 0 ? (
+          <LineaTiempo datos={resumen.por_dia} valueKey="cantidad" labelKey="fecha" formatLabel={diaLabel} />
+        ) : (
+          <p className="text-sm text-gray-400 text-center py-4">Sin datos</p>
+        )}
+      </div>
 
-        {/* Horarios de más tráfico */}
-        <div className="section-card p-5">
-          <h2 className="text-sm font-bold text-black mb-4">Horarios de más tráfico</h2>
-          {porHora.length > 0 ? (
-            <BarrasVerticales datos={porHora} valueKey="cantidad" labelKey="hora" formatLabel={(h) => `${h}h`} />
-          ) : (
-            <p className="text-sm text-gray-400 text-center py-4">Sin datos</p>
-          )}
-        </div>
+      {/* Horarios de más tráfico — misma razón, 24 puntos (uno por hora) a todo lo ancho. */}
+      <div className="section-card p-4">
+        <h2 className="text-sm font-bold text-black mb-3">Horarios de más tráfico</h2>
+        {porHora.length > 0 ? (
+          <LineaTiempo datos={porHora} valueKey="cantidad" labelKey="hora" formatLabel={(h) => `${h}h`} />
+        ) : (
+          <p className="text-sm text-gray-400 text-center py-4">Sin datos</p>
+        )}
+      </div>
 
+      {/* Estas dos sí van juntas: elegir un producto a la izquierda cambia la gráfica de la
+          derecha — se quedan en 2 columnas (no 4) para que esa gráfica también tenga espacio
+          cuando aparece. */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Productos más vistos */}
-        <div className="section-card p-5">
-          <h2 className="text-sm font-bold text-black mb-4">Productos más vistos</h2>
+        <div className="section-card p-4">
+          <h2 className="text-sm font-bold text-black mb-3">Productos más vistos</h2>
           {masVistos.length === 0 ? (
             <p className="text-sm text-gray-400 text-center py-4">Sin datos disponibles</p>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2">
               {masVistos.map((p, i) => (
                 <button
                   key={p.producto_id}
@@ -186,30 +263,32 @@ export default function AnaliticaPage() {
         </div>
 
         {/* Horarios de vista del producto seleccionado */}
-        <div className="section-card p-5">
-          <h2 className="text-sm font-bold text-black mb-4">
+        <div className="section-card p-4">
+          <h2 className="text-sm font-bold text-black mb-3">
             {productoSel ? `Horarios de vista — ${productoSel.nombre}` : 'Horarios de vista por producto'}
           </h2>
           {!productoSel ? (
             <p className="text-sm text-gray-400 text-center py-4">Elige un producto de la lista</p>
+          ) : horaProducto.length === 0 ? (
+            <p className="text-sm text-gray-400 text-center py-4">Sin vistas en este periodo</p>
           ) : (
-            <BarrasVerticales datos={horaProducto} valueKey="cantidad" labelKey="hora" formatLabel={(h) => `${h}h`} />
+            <LineaTiempo datos={horaProducto} valueKey="cantidad" labelKey="hora" formatLabel={(h) => `${h}h`} />
           )}
         </div>
+      </div>
 
-        {/* Embudo visitante → carrito → pedido */}
-        <div className="section-card p-5 lg:col-span-2">
-          <h2 className="text-sm font-bold text-black mb-4">Embudo de conversión</h2>
-          {!embudo ? (
-            <p className="text-sm text-gray-400 text-center py-4">Sin datos</p>
-          ) : (
-            <div className="space-y-3">
-              <FunnelRow label="Visitantes" valor={embudo.visitantes} pct={100} />
-              <FunnelRow label="Agregaron al carrito" valor={embudo.agregaron_carrito} pct={embudo.tasa_agregado_carrito} />
-              <FunnelRow label="Compraron (pedidos)" valor={embudo.pedidos} pct={embudo.tasa_conversion} destacar />
-            </div>
-          )}
-        </div>
+      {/* Embudo visitante → carrito → pedido */}
+      <div className="section-card p-5">
+        <h2 className="text-sm font-bold text-black mb-4">Embudo de conversión</h2>
+        {!embudo ? (
+          <p className="text-sm text-gray-400 text-center py-4">Sin datos</p>
+        ) : (
+          <div className="space-y-3">
+            <FunnelRow label="Visitantes" valor={embudo.visitantes} pct={100} />
+            <FunnelRow label="Agregaron al carrito" valor={embudo.agregaron_carrito} pct={embudo.tasa_agregado_carrito} />
+            <FunnelRow label="Compraron (pedidos)" valor={embudo.pedidos} pct={embudo.tasa_conversion} destacar />
+          </div>
+        )}
       </div>
     </div>
   )

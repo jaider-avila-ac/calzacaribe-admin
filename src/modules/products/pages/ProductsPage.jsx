@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Edit2, Trash2, Plus, Search, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Trash2, Plus, Search, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useProducts } from '../hooks/useProducts'
 import { categoryService } from '../../../services/categoryService'
 import { productService } from '../../../services/productService'
@@ -8,15 +8,19 @@ import Badge from '../../../components/ui/Badge'
 import EmptyState from '../../../components/ui/EmptyState'
 import ConfirmModal from '../../../components/ui/ConfirmModal'
 import { formatCurrency } from '../../../utils/format'
+import { useIsMobile } from '../../../hooks/useIsMobile'
+import { rowRevealStyle } from '../../../utils/rowReveal'
 
 const PAGE_SIZE = 20
 
 export default function ProductsPage() {
   const navigate = useNavigate()
+  const isMobile = useIsMobile()
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [filterCat, setFilterCat] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
+  const [sort, setSort] = useState('fecha')
   const [page, setPage] = useState(0)
   const [categories, setCategories] = useState([])
   const [catMap, setCatMap] = useState({})
@@ -34,7 +38,7 @@ export default function ProductsPage() {
     return () => clearTimeout(t)
   }, [search])
 
-  useEffect(() => { setPage(0) }, [debouncedSearch, filterCat, filterStatus])
+  useEffect(() => { setPage(0) }, [debouncedSearch, filterCat, filterStatus, sort])
 
   const { products, totalElements, totalPages, loading, refreshing, remove } = useProducts({
     page,
@@ -42,6 +46,7 @@ export default function ProductsPage() {
     catId: filterCat || undefined,
     activo: filterStatus === '' ? undefined : filterStatus === 'activo',
     q: debouncedSearch || undefined,
+    sort,
   })
 
   // El admin tiene que ser consciente de que borrar el producto también borra sus reseñas y
@@ -112,6 +117,10 @@ export default function ProductsPage() {
             <option value="activo">Activos</option>
             <option value="inactivo">Inactivos</option>
           </select>
+          <select value={sort} onChange={(e) => setSort(e.target.value)} className="input-field w-auto text-sm">
+            <option value="fecha">Más reciente primero</option>
+            <option value="nombre">Por nombre (A-Z)</option>
+          </select>
           {refreshing && <span className="text-xs text-gray-400 animate-pulse">Actualizando…</span>}
           <button onClick={() => navigate('/productos/nuevo')} className="btn-primary ml-auto">
             <Plus size={15} /> Nuevo
@@ -129,6 +138,50 @@ export default function ProductsPage() {
             description="No hay productos que coincidan con tu búsqueda."
             action={<button onClick={() => navigate('/productos/nuevo')} className="btn-primary">Crear producto</button>}
           />
+        ) : isMobile ? (
+          <div className="divide-y divide-gray-100">
+            {products.map((product, i) => {
+              const stock = product.stock_total ?? 0
+              const imagen = product.imagenes?.[0]?.url
+              return (
+                <div
+                  key={product.id}
+                  onClick={() => navigate(`/productos/${product.slug}/editar`)}
+                  style={rowRevealStyle(i)}
+                  className="row-reveal flex items-center gap-3 p-4 even:bg-gray-50 active:bg-gray-100 cursor-pointer transition-colors"
+                >
+                  {imagen ? (
+                    <img src={imagen} alt={product.nombre} className="w-12 h-12 object-cover bg-gray-100 flex-shrink-0"
+                      onError={(e) => { e.target.style.display = 'none' }} />
+                  ) : (
+                    <div className="w-12 h-12 bg-gray-100 flex-shrink-0" />
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-black text-sm truncate">{product.nombre}</p>
+                    <p className="text-xs text-gray-400 truncate">{catMap[product.cat_id] ?? '-'}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-sm font-bold text-black">{formatCurrency(product.precio)}</span>
+                      <Badge variant={product.activo ? 'success' : 'danger'}>
+                        {product.activo ? 'Activo' : 'Inactivo'}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end gap-2 flex-shrink-0">
+                    <span className={`text-xs font-bold ${stock === 0 ? 'text-red-600' : stock <= 10 ? 'text-yellow-600' : 'text-gray-500'}`}>
+                      {stock} stock
+                    </span>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); handleDeleteClick(product.id, product.nombre) }}
+                      className="p-1 hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors"
+                      title="Eliminar"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
         ) : (
           <table className="w-full">
             <thead className="bg-gray-50 border-b border-gray-100">
@@ -143,12 +196,17 @@ export default function ProductsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {products.map((product) => {
+              {products.map((product, i) => {
                 const stock = product.stock_total ?? 0
                 const imagen = product.imagenes?.[0]?.url
                 const marca = product.ficha_tecnica?.marca
                 return (
-                  <tr key={product.id} className="hover:bg-gray-50 transition-colors">
+                  <tr
+                    key={product.id}
+                    onClick={() => navigate(`/productos/${product.slug}/editar`)}
+                    style={rowRevealStyle(i)}
+                    className="row-reveal even:bg-gray-50 hover:bg-gray-300 cursor-pointer transition-colors"
+                  >
                     <td className="table-cell px-5">
                       <div className="flex items-center gap-3">
                         {imagen ? (
@@ -187,14 +245,7 @@ export default function ProductsPage() {
                     <td className="table-cell px-4">
                       <div className="flex items-center justify-center gap-2">
                         <button
-                          onClick={() => navigate(`/productos/${product.id}/editar`)}
-                          className="p-1.5 hover:bg-gray-100 text-gray-500 hover:text-black transition-colors"
-                          title="Editar"
-                        >
-                          <Edit2 size={15} />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteClick(product.id, product.nombre)}
+                          onClick={(e) => { e.stopPropagation(); handleDeleteClick(product.id, product.nombre) }}
                           className="p-1.5 hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors"
                           title="Eliminar"
                         >

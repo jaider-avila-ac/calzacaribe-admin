@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import ProtectedRoute from './components/auth/ProtectedRoute'
 import LoginPage from './modules/auth/pages/LoginPage'
@@ -12,7 +13,9 @@ import CustomersPage from './modules/customers/pages/CustomersPage'
 import CustomerDetailPage from './modules/customers/pages/CustomerDetailPage'
 import InventoryPage from './modules/inventory/pages/InventoryPage'
 import ReportsPage from './modules/reports/pages/ReportsPage'
-import AnaliticaPage from './modules/analytics/pages/AnaliticaPage'
+// Carga aparte (no va en el bundle principal): es la única página que usa Recharts, una
+// librería pesada que el resto del panel no necesita para nada.
+const AnaliticaPage = lazy(() => import('./modules/analytics/pages/AnaliticaPage'))
 import BannersPage from './modules/banners/pages/BannersPage'
 import ColeccionesPage from './modules/colecciones/pages/ColeccionesPage'
 import SettingsPage from './modules/settings/pages/SettingsPage'
@@ -54,7 +57,11 @@ export default function App() {
 
             {/* Análisis */}
             <Route path="reportes" element={<ReportsPage />} />
-            <Route path="analitica" element={<AnaliticaPage />} />
+            <Route path="analitica" element={
+              <Suspense fallback={<div className="py-20 text-center text-sm text-gray-400">Cargando analítica…</div>}>
+                <AnaliticaPage />
+              </Suspense>
+            } />
 
             {/* Sistema */}
             <Route path="banners" element={<BannersPage />} />

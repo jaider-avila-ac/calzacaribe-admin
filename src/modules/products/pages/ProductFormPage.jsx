@@ -9,6 +9,7 @@ import { tiendaConfigService } from '../../../services/tiendaConfigService'
 import { api } from '../../../services/api'
 import Input from '../../../components/ui/Input'
 import Select from '../../../components/ui/Select'
+import CampoDinero from '../../../components/ui/CampoDinero'
 import { slugify } from '../../../utils/format'
 import { toast } from '../../../components/ui/Toast'
 
@@ -239,6 +240,10 @@ export default function ProductFormPage() {
   const isEdit = Boolean(id)
 
   const [form, setForm] = useState(emptyForm())
+  // El route param puede ser el slug (ProductsPage ya no navega por id) — las mutaciones
+  // (update, subida de media/guía) siguen exigiendo el id numérico real, así que se guarda
+  // aparte en cuanto se resuelve el producto, y es ESE el que se usa de ahí en adelante.
+  const [prdId, setPrdId] = useState(null)
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const [sectionStatus, setSectionStatus] = useState({})
@@ -315,6 +320,7 @@ export default function ProductFormPage() {
         guia_tallas: p.guia_tallas_url ? { url: p.guia_tallas_url } : null,
       }
       setForm(loadedForm)
+      setPrdId(p.id)
       if (p.cat_id) loadSubcats(p.cat_id)
     }).catch(() => {})
   }, [id, isEdit])
@@ -478,7 +484,7 @@ export default function ProductFormPage() {
         data.variantes = normalizeVariants(form.variantes)
       }
       if (withMedia) {
-        const { imagenesFinales, videoUrl } = await uploadPendingMedia(form, id)
+        const { imagenesFinales, videoUrl } = await uploadPendingMedia(form, prdId)
         data.imagenes = buildMediaPayload({ imagenesFinales, videoUrl })
         setForm((f) => ({
           ...f,
@@ -487,12 +493,12 @@ export default function ProductFormPage() {
         }))
       }
       if (withGuia) {
-        const url = await uploadGuiaTallas(form.guia_tallas, id)
+        const url = await uploadGuiaTallas(form.guia_tallas, prdId)
         if (url) data.guia_tallas_url = url
         else data.limpiar_guia_tallas = true
         setForm((f) => ({ ...f, guia_tallas: url ? { url } : null }))
       }
-      await productService.update(id, data)
+      await productService.update(prdId, data)
       setStatus(key, { saving: false, saved: true })
       setTimeout(() => setStatus(key, { saved: false }), 2000)
       toast.success('Producto guardado con éxito.')
@@ -646,7 +652,7 @@ export default function ProductFormPage() {
 
         {/* ── Precios ── */}
         <Section title="Precios (COP)" isEdit={isEdit} status={sectionStatus.precios} onSave={saveSection('precios')}>
-          <Input label="Precio normal" type="number" value={form.precio} onChange={set('precio')}
+          <CampoDinero label="Precio normal" value={form.precio} onChange={set('precio')}
             placeholder="189900" error={errors.precio} />
 
           {/* Toggle oferta */}
@@ -664,7 +670,7 @@ export default function ProductFormPage() {
 
           {form.ofertaActiva && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-              <Input label="Precio oferta" type="number" value={form.precioOferta}
+              <CampoDinero label="Precio oferta" value={form.precioOferta}
                 onChange={set('precioOferta')} placeholder="149900" error={errors.precioOferta} />
               <div>
                 <label className="label-field">Vence el <span className="font-normal text-gray-400">(opcional)</span></label>

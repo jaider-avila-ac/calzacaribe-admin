@@ -4,6 +4,8 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { auditLogService } from '../../../services/auditLogService'
 import { authService } from '../../../services/authService'
 import EmptyState from '../../../components/ui/EmptyState'
+import { useIsMobile } from '../../../hooks/useIsMobile'
+import { rowRevealStyle } from '../../../utils/rowReveal'
 
 const ACCION_LABEL = {
   'colaborador.creado': 'Creó al colaborador',
@@ -30,6 +32,7 @@ function detalleTexto(item) {
 
 export default function AuditLogPage() {
   const rol = authService.getUser()?.rol
+  const isMobile = useIsMobile()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(0)
@@ -74,36 +77,58 @@ export default function AuditLogPage() {
           <EmptyState title="Sin registros" description="Todavía no hay acciones registradas." />
         ) : (
           <>
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b border-gray-100">
-                <tr>
-                  <th className="table-header px-5 py-3 text-left">Fecha</th>
-                  <th className="table-header px-4 py-3 text-left">Quién</th>
-                  <th className="table-header px-4 py-3 text-left">Acción</th>
-                  <th className="table-header px-4 py-3 text-left">Detalle</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {items.map((item) => (
-                  <tr key={item.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="table-cell px-5 text-gray-500 whitespace-nowrap">{item.creado_en}</td>
-                    <td className="table-cell px-4">
+            {isMobile ? (
+              <div className="divide-y divide-gray-100">
+                {items.map((item, i) => (
+                  <div key={item.id} style={rowRevealStyle(i)} className="row-reveal p-4 even:bg-gray-50">
+                    <div className="flex items-center justify-between gap-2">
                       <p className="font-semibold text-black text-sm">{item.admin_nombre}</p>
-                      <p className="text-xs text-gray-400">{item.admin_email}</p>
-                    </td>
-                    <td className="table-cell px-4 text-sm text-black">
+                      <span className="text-[10px] text-gray-400 whitespace-nowrap">{item.creado_en}</span>
+                    </div>
+                    <p className="text-sm text-black mt-0.5">
                       {ACCION_LABEL[item.accion] ?? item.accion}
                       {item.entidad === 'pedido' && (
                         <Link to={`/pedidos/${item.entidad_id}`} className="ml-1 text-xs text-admin-accent hover:underline">
                           Ver pedido
                         </Link>
                       )}
-                    </td>
-                    <td className="table-cell px-4 text-gray-500 text-xs">{detalleTexto(item)}</td>
-                  </tr>
+                    </p>
+                    <p className="text-xs text-gray-500 mt-0.5">{detalleTexto(item)}</p>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            ) : (
+              <table className="w-full">
+                <thead className="bg-gray-50 border-b border-gray-100">
+                  <tr>
+                    <th className="table-header px-5 py-3 text-left">Fecha</th>
+                    <th className="table-header px-4 py-3 text-left">Quién</th>
+                    <th className="table-header px-4 py-3 text-left">Acción</th>
+                    <th className="table-header px-4 py-3 text-left">Detalle</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                  {items.map((item, i) => (
+                    <tr key={item.id} style={rowRevealStyle(i)} className="row-reveal even:bg-gray-50 hover:bg-gray-300 transition-colors">
+                      <td className="table-cell px-5 text-gray-500 whitespace-nowrap">{item.creado_en}</td>
+                      <td className="table-cell px-4">
+                        <p className="font-semibold text-black text-sm">{item.admin_nombre}</p>
+                        <p className="text-xs text-gray-400">{item.admin_email}</p>
+                      </td>
+                      <td className="table-cell px-4 text-sm text-black">
+                        {ACCION_LABEL[item.accion] ?? item.accion}
+                        {item.entidad === 'pedido' && (
+                          <Link to={`/pedidos/${item.entidad_id}`} className="ml-1 text-xs text-admin-accent hover:underline">
+                            Ver pedido
+                          </Link>
+                        )}
+                      </td>
+                      <td className="table-cell px-4 text-gray-500 text-xs">{detalleTexto(item)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
 
             {totalPages > 1 && (
               <div className="flex items-center justify-center gap-3 py-3 border-t border-gray-100">

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, X, Check, Users, Pencil } from 'lucide-react'
+import { Plus, X, Check, Users } from 'lucide-react'
 import { collaboratorService } from '../../../services/collaboratorService'
 import { tiendaConfigService } from '../../../services/tiendaConfigService'
 import { sucursalService } from '../../../services/sucursalService'
@@ -10,6 +10,8 @@ import Modal from '../../../components/ui/Modal'
 import Input from '../../../components/ui/Input'
 import EmptyState from '../../../components/ui/EmptyState'
 import { toast } from '../../../components/ui/Toast'
+import { useIsMobile } from '../../../hooks/useIsMobile'
+import { rowRevealStyle } from '../../../utils/rowReveal'
 
 const ROLES = [
   { value: 'colaborador', label: 'Colaborador' },
@@ -37,6 +39,7 @@ function formFromItem(item) {
 }
 
 export default function CollaboratorsPage() {
+  const isMobile = useIsMobile()
   const rol = authService.getUser()?.rol
   const [items, setItems] = useState([])
   const [dominio, setDominio] = useState(null)
@@ -136,6 +139,34 @@ export default function CollaboratorsPage() {
               description="Aún no has creado ningún colaborador o personal de bodega."
               action={<button onClick={openCreate} className="btn-primary">Crear colaborador</button>}
             />
+          ) : isMobile ? (
+            <div className="divide-y divide-gray-100">
+              {items.map((c, i) => (
+                <div
+                  key={c.id}
+                  onClick={() => c.rol !== 'admin' && openEdit(c)}
+                  style={rowRevealStyle(i)}
+                  className={`row-reveal flex items-center gap-3 p-4 even:bg-gray-50 active:bg-gray-100 transition-colors ${c.rol !== 'admin' ? 'cursor-pointer' : ''}`}
+                >
+                  <div className="w-9 h-9 bg-violet-950 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+                    {c.nombre?.charAt(0) ?? <Users size={14} />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-black text-sm truncate">{c.nombre} {c.apellido}</p>
+                    <p className="text-xs text-gray-400 truncate">{c.email}{c.sucursal_nombre ? ` · ${c.sucursal_nombre}` : ''}</p>
+                    <div className="flex items-center gap-1.5 mt-1">
+                      <Badge variant={ROL_BADGE[c.rol] ?? 'default'}>{c.rol}</Badge>
+                      <Badge variant={c.activo ? 'success' : 'danger'}>{c.activo ? 'Activo' : 'Inactivo'}</Badge>
+                    </div>
+                  </div>
+                  {c.rol !== 'admin' && (
+                    <button onClick={(e) => { e.stopPropagation(); toggleActivo(c) }} className="btn-secondary text-xs flex-shrink-0">
+                      {c.activo ? 'Desactivar' : 'Activar'}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
           ) : (
             <table className="w-full">
               <thead className="bg-gray-50 border-b border-gray-100">
@@ -149,8 +180,13 @@ export default function CollaboratorsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {items.map((c) => (
-                  <tr key={c.id} className="hover:bg-gray-50 transition-colors">
+                {items.map((c, i) => (
+                  <tr
+                    key={c.id}
+                    onClick={() => c.rol !== 'admin' && openEdit(c)}
+                    style={rowRevealStyle(i)}
+                    className={`row-reveal even:bg-gray-50 hover:bg-gray-300 transition-colors ${c.rol !== 'admin' ? 'cursor-pointer' : ''}`}
+                  >
                     <td className="table-cell px-5">
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 bg-violet-950 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
@@ -175,12 +211,7 @@ export default function CollaboratorsPage() {
                     <td className="table-cell px-4">
                       <div className="flex items-center justify-center gap-1">
                         {c.rol !== 'admin' && (
-                          <button onClick={() => openEdit(c)} className="p-1.5 hover:bg-gray-100 text-gray-400 hover:text-black transition-colors" title="Editar">
-                            <Pencil size={14} />
-                          </button>
-                        )}
-                        {c.rol !== 'admin' && (
-                          <button onClick={() => toggleActivo(c)} className="btn-secondary text-xs">
+                          <button onClick={(e) => { e.stopPropagation(); toggleActivo(c) }} className="btn-secondary text-xs">
                             {c.activo ? 'Desactivar' : 'Activar'}
                           </button>
                         )}

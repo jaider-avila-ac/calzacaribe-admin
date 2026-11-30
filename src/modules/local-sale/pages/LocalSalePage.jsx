@@ -5,6 +5,7 @@ import { customerService } from '../../../services/customerService'
 import { productService } from '../../../services/productService'
 import { ventaLocalService } from '../../../services/ventaLocalService'
 import Input from '../../../components/ui/Input'
+import CampoDinero from '../../../components/ui/CampoDinero'
 
 const METODOS = [
   { value: 'EFECTIVO', label: 'Efectivo' },
@@ -266,9 +267,9 @@ export default function LocalSalePage() {
               </div>
               <div>
                 <label className="label-field !mb-1">Precio de venta</label>
-                <input type="number" min="1" max={productoSeleccionado.precio} value={precioVentaInput}
+                <CampoDinero value={precioVentaInput}
                   onChange={(e) => setPrecioVentaInput(e.target.value)}
-                  className="input-field w-28 text-sm" />
+                  className="w-28" />
               </div>
               <span className="text-sm font-bold text-black self-end pb-2">
                 {fmt((Number(precioVentaInput) || 0) * (Number(cantidad) || 0))}

@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Eye, Search, Trash2 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Search, Trash2 } from 'lucide-react'
 import { useCustomers } from '../hooks/useCustomers'
 import Badge from '../../../components/ui/Badge'
 import EmptyState from '../../../components/ui/EmptyState'
 import ConfirmModal from '../../../components/ui/ConfirmModal'
 import { toast } from '../../../components/ui/Toast'
 import { formatCurrency, formatDate } from '../../../utils/format'
+import { useIsMobile } from '../../../hooks/useIsMobile'
+import { rowRevealStyle } from '../../../utils/rowReveal'
 
 const PROVIDER_LABEL = { EMAIL: 'Email', GOOGLE: 'Google' }
 
@@ -15,6 +17,8 @@ function customerName(c) {
 }
 
 export default function CustomersPage() {
+  const navigate = useNavigate()
+  const isMobile = useIsMobile()
   const { customers, loading, error, remove } = useCustomers()
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
@@ -71,6 +75,31 @@ export default function CustomersPage() {
           <EmptyState title="No se pudieron cargar los clientes" description={error} />
         ) : filtered.length === 0 ? (
           <EmptyState title="Sin clientes" description="No se encontraron clientes." />
+        ) : isMobile ? (
+          <div className="divide-y divide-gray-100">
+            {filtered.map((c, i) => (
+              <div
+                key={c.id}
+                onClick={() => navigate(`/clientes/${c.uuid}`)}
+                style={rowRevealStyle(i)}
+                className="row-reveal flex items-center gap-3 p-4 even:bg-gray-50 active:bg-gray-100 cursor-pointer transition-colors"
+              >
+                <div className="w-9 h-9 bg-violet-950 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+                  {customerName(c).charAt(0)}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-black text-sm truncate">{customerName(c)}</p>
+                  <p className="text-xs text-gray-400">
+                    {PROVIDER_LABEL[c.provider] ?? c.provider ?? 'Email'} · {c.total_pedidos ?? 0} pedido{(c.total_pedidos ?? 0) === 1 ? '' : 's'}
+                  </p>
+                </div>
+                <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                  <Badge variant={c.activo ? 'success' : 'danger'}>{c.activo ? 'Activo' : 'Inactivo'}</Badge>
+                  <p className="text-sm font-bold text-black">{formatCurrency(c.total_gastado ?? 0)}</p>
+                </div>
+              </div>
+            ))}
+          </div>
         ) : (
           <table className="w-full">
             <thead className="bg-gray-50 border-b border-gray-100">
@@ -84,8 +113,13 @@ export default function CustomersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {filtered.map((c) => (
-                <tr key={c.id} className="hover:bg-gray-50 transition-colors">
+              {filtered.map((c, i) => (
+                <tr
+                  key={c.id}
+                  onClick={() => navigate(`/clientes/${c.uuid}`)}
+                  style={rowRevealStyle(i)}
+                  className="row-reveal even:bg-gray-50 hover:bg-gray-300 cursor-pointer transition-colors"
+                >
                   <td className="table-cell px-5">
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 bg-violet-950 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
@@ -105,10 +139,7 @@ export default function CustomersPage() {
                   </td>
                   <td className="table-cell px-4">
                     <div className="flex items-center justify-center gap-1">
-                      <Link to={`/clientes/${c.id}`} className="p-1.5 hover:bg-gray-100 text-gray-400 hover:text-black transition-colors" title="Ver cliente">
-                        <Eye size={14} />
-                      </Link>
-                      <button onClick={() => setDeleteTarget(c)} className="p-1.5 hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors" title="Desactivar cliente">
+                      <button onClick={(e) => { e.stopPropagation(); setDeleteTarget(c) }} className="p-1.5 hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors" title="Desactivar cliente">
                         <Trash2 size={14} />
                       </button>
                     </div>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Plus, Edit2, Trash2, X, Check, Package, Upload, ChevronUp, ChevronDown } from 'lucide-react'
+import { Plus, Trash2, X, Check, Package, Upload, ChevronUp, ChevronDown } from 'lucide-react'
 import { coleccionService } from '../../../services/coleccionService'
 import { productService } from '../../../services/productService'
 import { api } from '../../../services/api'
@@ -10,6 +10,7 @@ import Input from '../../../components/ui/Input'
 import EmptyState from '../../../components/ui/EmptyState'
 import ConfirmModal from '../../../components/ui/ConfirmModal'
 import { toast } from '../../../components/ui/Toast'
+import { rowRevealStyle } from '../../../utils/rowReveal'
 
 function emptyForm() {
   return { nombre: '', slug: '', descripcion: '', activo: true, productoIds: [], imagen_url: '', _pendingFile: null }
@@ -170,14 +171,15 @@ export default function ColeccionesPage() {
       ) : (
         <div className="section-card divide-y divide-gray-50">
           {colecciones.map((c, index) => (
-            <div key={c.id} className="flex items-center gap-4 px-5 py-4 hover:bg-gray-50 transition-colors">
+            <div key={c.id} onClick={() => openEdit(c)} style={rowRevealStyle(index)}
+              className={`row-reveal flex items-center gap-4 px-5 py-4 cursor-pointer transition-colors ${index % 2 === 1 ? 'bg-gray-200' : ''} hover:bg-gray-300`}>
               {/* Reordenar */}
               <div className="flex flex-col gap-0.5 flex-shrink-0">
-                <button onClick={() => moveColeccion(index, -1)} disabled={index === 0}
+                <button onClick={(e) => { e.stopPropagation(); moveColeccion(index, -1) }} disabled={index === 0}
                   className="p-0.5 text-gray-300 hover:text-black disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
                   <ChevronUp size={14} />
                 </button>
-                <button onClick={() => moveColeccion(index, 1)} disabled={index === colecciones.length - 1}
+                <button onClick={(e) => { e.stopPropagation(); moveColeccion(index, 1) }} disabled={index === colecciones.length - 1}
                   className="p-0.5 text-gray-300 hover:text-black disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
                   <ChevronDown size={14} />
                 </button>
@@ -199,11 +201,7 @@ export default function ColeccionesPage() {
               </div>
               <Badge variant={c.activo ? 'success' : 'danger'}>{c.activo ? 'Activa' : 'Inactiva'}</Badge>
               <div className="flex gap-1">
-                <button onClick={() => openEdit(c)}
-                  className="p-1.5 hover:bg-gray-100 text-gray-400 hover:text-black transition-colors">
-                  <Edit2 size={14} />
-                </button>
-                <button onClick={() => setDeleteTarget(c)}
+                <button onClick={(e) => { e.stopPropagation(); setDeleteTarget(c) }}
                   className="p-1.5 hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors">
                   <Trash2 size={14} />
                 </button>

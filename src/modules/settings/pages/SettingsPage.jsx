@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Copy, CreditCard, Mail, Moon, Package, Pencil, Plus, Save, Store, Sun, Phone, MapPin, Trash2, Truck, Undo2 } from 'lucide-react'
 import Input from '../../../components/ui/Input'
+import CampoDinero from '../../../components/ui/CampoDinero'
 import ConfirmModal from '../../../components/ui/ConfirmModal'
 import { getTheme, setTheme as saveTheme } from '../../../services/themeService'
 import { tiendaConfigService } from '../../../services/tiendaConfigService'
@@ -1125,9 +1126,8 @@ export default function SettingsPage() {
 
               <div className="pt-2 border-t border-gray-100 space-y-4">
                 <div className={envioModo !== 'fijo' ? 'opacity-50' : ''}>
-                  <Input
+                  <CampoDinero
                     label="Costo de envío base (COP)"
-                    type="number"
                     value={envioCosto}
                     onChange={(e) => setEnvioCosto(e.target.value)}
                     disabled={!envioConfigLoaded || envioModo !== 'fijo'}
@@ -1155,9 +1155,8 @@ export default function SettingsPage() {
                       <span className={`absolute top-1 h-5 w-5 bg-white shadow-sm transition-transform ${envioGratisActivo ? 'translate-x-8' : 'translate-x-1'}`} />
                     </button>
                   </div>
-                  <Input
+                  <CampoDinero
                     label="Compra mín. para envío gratis (COP)"
-                    type="number"
                     value={envioGratisDesde}
                     onChange={(e) => setEnvioGratisDesde(e.target.value)}
                     placeholder={envioConfigLoaded ? '' : 'Cargando...'}
